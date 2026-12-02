@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.2-alpha - 2026-12-02
+
+- Manage MiniMax skills through the main skills directory and preserve existing legacy skills during in-place exports.
+- Verify Python executables before use in memory hooks and policy updates. Improve project and shared registry discovery on Windows.
+
 ## 0.3.1-alpha - 2026-11-15
 
 - Disable shared global-memory Git initialization and automatic commits with a

@@ -11,7 +11,7 @@ Use the bundled `scripts/Export-CodexKit.ps1` as the canonical exporter.
 
 - Default destination: `%USERPROFILE%\OneDrive\CodexKit`.
 - Export Codex skills to `skills\codex-skills`.
-- Export MiniMax skills to `skills\minimax-skills`.
+- Place MiniMax skills in the main Codex skills directory before exporting them.
 - Export Agents skills to `skills\agents-skills`.
 - Include hooks, sanitized profiles, per-device environment inventories, global memory, plugin inventory, and memory-task settings.
 - Include conversation history, its title index, and desktop sidebar/project
@@ -45,7 +45,7 @@ For the normal setup, use the unified recommended mode:
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%USERPROFILE%\OneDrive\CodexKit\Install-CodexKitForWindows.ps1" -Recommended
 ```
 
-`-Recommended` installs the three skill links, conversation links, global guidance links, hooks, linked global memory, captures the current device environment inventory, and installs a CodexKit-managed ChatGPT Start menu shortcut. Conversation history and desktop sidebar/project organization are part of the normal setup; desktop organization uses the managed launcher's controlled Pull/Push lifecycle. Profiles, Codex configuration, Codex automations, and the memory-maintenance scheduled task remain excluded. Model, reasoning, feature, and other Codex preferences are selected locally on each machine. `environment\devices\<computer>.json` is a comparison snapshot, not an application or WSL migration mechanism.
+`-Recommended` installs the two skill links, conversation links, global guidance links, hooks, linked global memory, captures the current device environment inventory, and installs a CodexKit-managed ChatGPT Start menu shortcut. Conversation history and desktop sidebar/project organization are part of the normal setup; desktop organization uses the managed launcher's controlled Pull/Push lifecycle. Profiles, Codex configuration, Codex automations, and the memory-maintenance scheduled task remain excluded. Model, reasoning, feature, and other Codex preferences are selected locally on each machine. `environment\devices\<computer>.json` is a comparison snapshot, not an application or WSL migration mechanism.
 
 The user-visible shortcut name is `ChatGPT - CodexKit`, and every machine launches `Start-CodexManaged.vbs`. There are no Resident/Synced machine roles. `-InstallResidentStartMenuShortcut` remains accepted only for command-line compatibility and installs the same Managed shortcut. The memory-maintenance task may still belong to one designated automation host, but that does not change its launcher behavior. `-Repair` converts legacy launcher targets to Managed while refreshing the current Appx icon. Legacy `Codex.lnk` and older mode-labeled shortcuts are removed only when their arguments point to this KitRoot's launchers.
 
@@ -243,7 +243,6 @@ stale cleanup for that run.
 Confirm:
 
 - `.codex\skills` targets `CodexKit\skills\codex-skills`.
-- `.codex\minimax-skills` targets `CodexKit\skills\minimax-skills`.
 - `.agents\skills` targets `CodexKit\skills\agents-skills`.
 - `.codex\AGENTS.md` targets `CodexKit\rules\global\AGENTS.md`.
 - `.codex\config.toml` contains `[features] hooks = true`.

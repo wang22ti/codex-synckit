@@ -313,6 +313,10 @@ function Remove-StaleManagedFiles {
 
     foreach ($relative in $script:PreviousManagedPaths) {
         if ($current.ContainsKey($relative)) { continue }
+        if ($relative -match '^skills[\\/]minimax-skills[\\/]') {
+            Write-Host "[KEEP] existing MiniMax skills can be migrated by their owner: $relative" -ForegroundColor Yellow
+            continue
+        }
         if ($relative -match '^(session-data|desktop-state|global-memory|memory-system)[\\/]' -or
             $relative -match '^skills[\\/][^\\/]+[\\/]memory-and-improvement([\\/]|$)') {
             Write-Host "[KEEP] stale cleanup never removes conversation, desktop-state, or memory data: $relative" -ForegroundColor Yellow
@@ -617,8 +621,7 @@ function Get-SkillRootSpecs {
 
     $builtin = @(
         @{ Path = (Join-Path $script:SourceAgentsRoot "skills"); Bucket = "agents-skills" },
-        @{ Path = (Join-Path $script:SourceCodexHome "skills"); Bucket = "codex-skills" },
-        @{ Path = (Join-Path $script:SourceCodexHome "minimax-skills"); Bucket = "minimax-skills" }
+        @{ Path = (Join-Path $script:SourceCodexHome "skills"); Bucket = "codex-skills" }
     )
 
     foreach ($entry in $builtin) {
@@ -732,7 +735,7 @@ function Export-Skills {
 
     $rootSpecs = @(Get-SkillRootSpecs)
     if ($rootSpecs.Count -eq 0) {
-        Write-Warn2 "No skill roots found. Checked: $script:SourceAgentsRoot\skills, $script:SourceCodexHome\skills, $script:SourceCodexHome\minimax-skills"
+        Write-Warn2 "No skill roots found. Checked: $script:SourceAgentsRoot\skills, $script:SourceCodexHome\skills"
         return
     }
 
@@ -2081,7 +2084,6 @@ if ($InstallGlobalMemory -and $InstallGlobalMemoryLink) {
 if ($Recommended) {
     $InstallSkillsLink = $true
     $InstallCodexSkillsLink = $true
-    $InstallMinimaxSkillsLink = $true
     $InstallGlobalGuidanceLinks = $true
     $InstallHooks = $true
     $CaptureEnvironmentInventory = $true
@@ -2097,8 +2099,7 @@ if ($Recommended) {
 
 $expectedLinks = @(
     [pscustomobject]@{ Name = ".agents skills"; Source = (Join-Path $KitRoot "skills\agents-skills"); Target = (Join-Path $AgentsRoot "skills") },
-    [pscustomobject]@{ Name = ".codex skills"; Source = (Join-Path $KitRoot "skills\codex-skills"); Target = (Join-Path $CodexHome "skills") },
-    [pscustomobject]@{ Name = ".codex minimax-skills"; Source = (Join-Path $KitRoot "skills\minimax-skills"); Target = (Join-Path $CodexHome "minimax-skills") }
+    [pscustomobject]@{ Name = ".codex skills"; Source = (Join-Path $KitRoot "skills\codex-skills"); Target = (Join-Path $CodexHome "skills") }
 )
 if ($MemorySubsystemEnabled) {
     $expectedLinks += [pscustomobject]@{ Name = "global memory"; Source = (Join-Path $KitRoot "global-memory"); Target = (Join-Path $env:USERPROFILE "global-memory") }
@@ -2637,7 +2638,6 @@ if ($Repair) {
     Write-Host "Repairing only missing or incorrect CodexKit components..." -ForegroundColor Cyan
     $InstallSkillsLink = -not (Test-PathTargetsSource -Target (Join-Path $AgentsRoot "skills") -Source (Join-Path $KitRoot "skills\agents-skills"))
     $InstallCodexSkillsLink = -not (Test-PathTargetsSource -Target (Join-Path $CodexHome "skills") -Source (Join-Path $KitRoot "skills\codex-skills"))
-    $InstallMinimaxSkillsLink = -not (Test-PathTargetsSource -Target (Join-Path $CodexHome "minimax-skills") -Source (Join-Path $KitRoot "skills\minimax-skills"))
     $InstallGlobalMemoryLink = $MemorySubsystemEnabled -and
         -not (Test-PathTargetsSource -Target (Join-Path $env:USERPROFILE "global-memory") -Source (Join-Path $KitRoot "global-memory"))
     $InstallCodexProjectsLink = [bool]$ProjectWorkspaceSyncEnabled
@@ -2747,9 +2747,7 @@ if ($InstallCodexSkillsLink) {
 }
 
 if ($InstallMinimaxSkillsLink) {
-    $source = Join-Path $KitRoot "skills\minimax-skills"
-    $target = Join-Path $CodexHome "minimax-skills"
-    Install-DirLink -Source $source -Target $target -Label ".codex minimax-skills"
+    Write-Host "MiniMax skills are now managed in the main Codex skills directory."
 }
 
 if ($InstallCodexProjectsLink) {
@@ -3046,7 +3044,6 @@ It is intended to live in OneDrive, while machine-local Codex state remains in `
 
 - `skills/agents-skills/`: skills from `%USERPROFILE%\.agents\skills`
 - `skills/codex-skills/`: skills from `%USERPROFILE%\.codex\skills`
-- `skills/minimax-skills/`: skills from `%USERPROFILE%\.codex\minimax-skills`, preserving the original MiniMax grouping
 - `skills/custom/`: additional roots supplied through `-SkillRoots`, separated by source folder
 - `hooks/`: extracted hook config and hook scripts
 - `profiles/`: sanitized `*.config.toml` profile files and sanitized source config snapshot
@@ -3354,15 +3351,11 @@ function Install-LocalSkillsLink {
     Write-Info "Installing local skills links to CodexKit"
     $codexSource = Join-Path $script:DestinationRoot "skills\codex-skills"
     $agentsSource = Join-Path $script:DestinationRoot "skills\agents-skills"
-    $minimaxSource = Join-Path $script:DestinationRoot "skills\minimax-skills"
     Install-OneLocalDirLink -Source $codexSource -Target (Join-Path $script:SourceCodexHome "skills") -Label ".codex skills"
     if (Test-Path -LiteralPath $agentsSource -PathType Container) {
         Install-OneLocalDirLink -Source $agentsSource -Target (Join-Path $script:SourceAgentsRoot "skills") -Label ".agents skills"
     } else {
         Write-Skip "no exported agents-skills directory to link"
-    }
-    if (Test-Path -LiteralPath $minimaxSource -PathType Container) {
-        Install-OneLocalDirLink -Source $minimaxSource -Target (Join-Path $script:SourceCodexHome "minimax-skills") -Label ".codex minimax-skills"
     }
 }
 
@@ -3402,7 +3395,7 @@ try {
     Write-Info "Source agents root: $script:SourceAgentsRoot"
     Write-Info "Source global memory: $script:SourceGlobalMemory"
     Write-Info "Long-term memory subsystem: $(if ($IncludeMemorySubsystem) { 'included' } else { 'excluded' })"
-    Write-Info "Default skill roots: $script:SourceAgentsRoot\skills ; $script:SourceCodexHome\skills ; $script:SourceCodexHome\minimax-skills"
+    Write-Info "Default skill roots: $script:SourceAgentsRoot\skills ; $script:SourceCodexHome\skills"
     Write-Info "Destination CodexKit: $script:DestinationRoot"
     if ($DryRun) { Write-Warn2 "Dry-run mode is enabled. No files will be written or changed." }
 

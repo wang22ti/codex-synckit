@@ -26,7 +26,7 @@ try {
         (Join-Path $sourceCodex "archived_sessions"),
         (Join-Path $sourceCodex "skills"),
         (Join-Path $sourceCodex "skills\memory-and-improvement"),
-        (Join-Path $sourceCodex "minimax-skills"),
+        (Join-Path $sourceCodex "minimax-skills\legacy"),
         (Join-Path $sourceAgents "skills"),
         $sourceMemory
     )) {
@@ -40,6 +40,7 @@ try {
     Set-Content -LiteralPath (Join-Path $sourceCodex "skills\memory-and-improvement\SKILL.md") -Value '# memory subsystem fixture' -Encoding UTF8
     Set-Content -LiteralPath (Join-Path $sourceMemory "README.md") -Value '# private global memory fixture' -Encoding UTF8
     Copy-Item -LiteralPath $syncSkillSource -Destination (Join-Path $sourceCodex "skills\codexkit-sync") -Recurse
+    Set-Content -LiteralPath (Join-Path $sourceCodex 'minimax-skills\legacy\SKILL.md') -Value '# legacy fixture'
     $fixtureCache = Join-Path $sourceCodex 'skills\sample\.next'
     New-Item -ItemType Directory -Path $fixtureCache -Force | Out-Null
     Set-Content (Join-Path $fixtureCache 'cache.dat') 'generated cache'
@@ -52,6 +53,7 @@ try {
         -DestinationRoot $defaultDestination `
         -Force
     if ($LASTEXITCODE -ne 0) { throw "Default export failed with exit code $LASTEXITCODE." }
+    Assert-True (-not (Test-Path (Join-Path $defaultDestination 'skills\minimax-skills'))) 'retired bucket must stay outside new exports'
     Assert-True (-not (Test-Path (Join-Path $defaultDestination 'skills\codex-skills\sample\.next\cache.dat'))) 'shared cache rules must apply to package exports'
     Assert-True (Test-Path (Join-Path $defaultDestination 'skills\codex-skills\sample\SKILL.md')) 'source skill must survive cache filtering'
 
@@ -157,6 +159,12 @@ try {
     Assert-True ((Get-FileHash -LiteralPath $linkedIndex -Algorithm SHA256).Hash -eq $linkedIndexHashBefore) "live-linked session export must not rewrite a hard-linked title index onto itself"
     Assert-True (([IO.File]::ReadAllBytes($linkedRollout))[0] -ne 0) "live-linked rollout must not become zero-prefixed"
 
+    $legacySkill = Join-Path $defaultDestination 'skills\minimax-skills\legacy\SKILL.md'
+    New-Item -ItemType Directory -Path (Split-Path -Parent $legacySkill) -Force | Out-Null
+    Set-Content -LiteralPath $legacySkill -Value '# existing user skill'
+    $defaultManifest.files += [pscustomobject]@{ path = 'skills\minimax-skills\legacy\SKILL.md' }
+    $defaultManifest | ConvertTo-Json -Depth 10 | Set-Content -LiteralPath (Join-Path $defaultDestination 'manifest.json') -Encoding UTF8
+
     $legacyDocuments = Join-Path $testRoot "legacy-profile\Documents"
     $sharedProjects = Join-Path $defaultDestination "CodexProjects"
     New-Item -ItemType Directory -Force -Path $legacyDocuments, $sharedProjects | Out-Null
@@ -222,6 +230,7 @@ try {
     Assert-True (Test-Path -LiteralPath (Join-Path $defaultDestination "global-memory\README.md") -PathType Leaf) "memory opt-out must never delete existing private memory"
     Assert-True (Test-Path -LiteralPath (Join-Path $defaultDestination "skills\codex-skills\memory-and-improvement\SKILL.md") -PathType Leaf) "memory opt-out must not delete a previously installed subsystem copy"
 
+    Assert-True ((Get-Content -Raw -LiteralPath $legacySkill).Trim() -eq '# existing user skill') 'in-place upgrades must preserve legacy skill files'
     Write-Host "[OK] default continuity export, memory selection, and explicit opt-outs passed" -ForegroundColor Green
 }
 finally {

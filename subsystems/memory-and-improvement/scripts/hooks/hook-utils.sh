@@ -17,15 +17,14 @@ read_hook_input() {
 }
 
 hook_find_python() {
-    if command -v python3 >/dev/null 2>&1; then
-        printf '%s\n' "python3"
-        return 0
-    fi
-
-    if command -v python >/dev/null 2>&1; then
-        printf '%s\n' "python"
-        return 0
-    fi
+    local candidate=""
+    for candidate in python3 python; do
+        if command -v "$candidate" >/dev/null 2>&1 &&
+           "$candidate" -c "import sys" >/dev/null 2>&1; then
+            printf '%s\n' "$candidate"
+            return 0
+        fi
+    done
 
     return 1
 }

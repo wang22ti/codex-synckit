@@ -125,10 +125,14 @@ self_improving_absolutize_path() {
 }
 
 self_improving_detect_project_root() {
-    if git -C "$self_improving_pwd" rev-parse --show-toplevel >/dev/null 2>&1; then
-        git -C "$self_improving_pwd" rev-parse --show-toplevel
+    local candidate_pwd="$self_improving_pwd"
+    if [[ "$candidate_pwd" =~ /[Aa]pp[Dd]ata/[Ll]ocal/[Pp]rograms/(antigravity|codex)(/|$) ]] && [[ -n "${HOME:-}" ]]; then
+        candidate_pwd="$(self_improving_normalize_path "$HOME")"
+    fi
+    if git -C "$candidate_pwd" rev-parse --show-toplevel >/dev/null 2>&1; then
+        git -C "$candidate_pwd" rev-parse --show-toplevel
     else
-        printf '%s\n' "$self_improving_pwd"
+        printf '%s\n' "$candidate_pwd"
     fi
 }
 
@@ -279,6 +283,18 @@ if [[ -n "${SELF_IMPROVING_CODEXKIT_ROOT:-}" ]]; then
 elif [[ "${self_improving_skill_parent##*/}" == "codex-skills" &&
         "${self_improving_skill_grandparent##*/}" == "skills" ]]; then
     self_improving_codexkit_root="${self_improving_skill_grandparent%/*}"
+elif [[ -n "$self_improving_global_root" && -d "$(dirname "$self_improving_global_root")/memory-system" ]]; then
+    self_improving_codexkit_root="$(dirname "$self_improving_global_root")"
+else
+    for _si_od_candidate in "${OneDrive:-}" "${OneDriveConsumer:-}" "${OneDriveCommercial:-}" "${ONEDRIVE:-}" "${HOME:-}/OneDrive"; do
+        [[ -n "$_si_od_candidate" ]] || continue
+        _si_od_norm="$(self_improving_normalize_path "$_si_od_candidate")"
+        if [[ -d "$_si_od_norm/CodexKit/memory-system" ]]; then
+            self_improving_codexkit_root="$_si_od_norm/CodexKit"
+            break
+        fi
+    done
+    unset _si_od_candidate _si_od_norm
 fi
 if [[ -n "${SELF_IMPROVING_PROJECT_REGISTRY_FILE:-}" ]]; then
     self_improving_project_registry_file="$(self_improving_normalize_path "$SELF_IMPROVING_PROJECT_REGISTRY_FILE")"

@@ -83,11 +83,15 @@ skill_file="$(self_improving_normalize_path "$skill_file")"
 resolved_project_memory_dir="$(self_improving_resolve_project_memory_dir "$project_root" "$project_memory_dir")"
 target_file="$resolved_project_memory_dir/LEARNINGS.md"
 python_cmd=""
-if command -v python3 >/dev/null 2>&1; then
-    python_cmd="$(command -v python3)"
-elif command -v python >/dev/null 2>&1; then
-    python_cmd="$(command -v python)"
-else
+for _py_candidate in python3 python; do
+    if command -v "$_py_candidate" >/dev/null 2>&1 &&
+       "$_py_candidate" -c "import sys" >/dev/null 2>&1; then
+        python_cmd="$(command -v "$_py_candidate")"
+        break
+    fi
+done
+unset _py_candidate
+if [[ -z "$python_cmd" ]]; then
     echo "Python 3 is required to update the skill policy" >&2
     exit 1
 fi
